@@ -40,8 +40,15 @@ function showToast(text, before = null) {
 }
 const copyOfData = () => structuredClone(data);
 
+// Po další změně už vracet nejde, jinak by se s ní ztratil i nový zápis.
+function forgetUndo() {
+  if (undo) toast.textContent = '';
+  undo = null;
+}
+
 function saveAndRender() {
   const ok = save(data);
+  forgetUndo();
   render();
   if (!ok) showToast('Uložení se nepovedlo. Telefon má možná plnou paměť.');
 }
@@ -316,6 +323,7 @@ app.addEventListener('change', async (event) => {
   const input = event.target;
   if (input.id === 'note') {
     workout().note = input.value.trim();
+    forgetUndo();
     if (!save(data)) showToast('Poznámku se nepovedlo uložit.');
   }
   if (input.id === 'date') {
