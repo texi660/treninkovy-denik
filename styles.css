@@ -116,3 +116,12 @@ button.danger { background: none; color: var(--bad); padding-inline: 0; }
 #toast button { background: none; color: var(--yellow); padding-inline: 8px; }
 
 .last { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Záloha */
+.backup { margin-top: 40px; }
+.backup h2 { margin-bottom: 8px; }
+.backup .row { margin: 0; }
+.file { display: grid; place-items: center; min-height: 48px; padding: 10px 16px; border-radius: 12px; background: var(--panel); text-align: center; cursor: pointer; }
+.file input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; }
+.file:focus-within { outline: 3px solid var(--link); outline-offset: 2px; }
+.hint + .primary, .hint { margin-bottom: 16px; }

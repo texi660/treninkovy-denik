@@ -12,7 +12,7 @@ Webová aplikace pro zápis silového tréninku na iPhonu. Učím se na ní, na 
 
 ## Soukromí
 
-Kód je veřejný, tréninky ne. Aplikace je ukládá jen v telefonu a nikam je neodesílá.
+Kód je veřejný, tréninky ne. Aplikace je ukládá jen v telefonu a nikam je neodesílá. Zálohu do souboru si ukládáš sám.
 
 ## Co je v repozitáři
 
@@ -22,5 +22,11 @@ Kód je veřejný, tréninky ne. Aplikace je ukládá jen v telefonu a nikam je 
 | `styles.css` | vzhled |
 | `js/data.js` | tvar dat, čtení a ukládání |
 | `js/app.js` | obrazovky a reakce na klepnutí |
+| `js/backup.js` | záloha do souboru a obnova |
+| `sw.js` | provoz bez signálu |
 | `manifest.webmanifest` | název a ikona pro plochu telefonu |
 | `icons/` | ikony |
+
+## Když měníš aplikaci
+
+Při každé změně zvyš číslo verze v souboru `sw.js` (`v1` na `v2` a tak dál). Telefon podle něj pozná, že si má stáhnout nové soubory. Nová verze se ukáže při dalším otevření aplikace.

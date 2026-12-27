@@ -48,7 +48,7 @@ export function load() {
   if (!text) return { data: emptyData(), damaged: false };
   try {
     const data = JSON.parse(text);
-    if (!Array.isArray(data.workouts)) throw new Error('Data nemají očekávaný tvar.');
+    checkData(data);
     return { data, damaged: false };
   } catch {
     // Nečitelná data nepřepisujeme, odložíme je stranou pro případnou záchranu.
@@ -122,4 +122,34 @@ export function lastSets(data, exerciseId, workout) {
     if (entry && entry.sets.length) return { date: w.date, sets: entry.sets };
   }
   return null;
+}
+
+// Ověří tvar dat. Soubor se zálohou mohl někdo upravit nebo může být z jiné aplikace.
+// Povolené hodnoty tu nehlídáme: starší zápisy mimo limity nesmí zablokovat celý deník.
+export function checkData(data) {
+  const fail = () => { throw new Error('Data nemají očekávaný tvar.'); };
+  const isText = (x) => typeof x === 'string';
+  if (data?.version !== 1 || !Array.isArray(data.exercises) || !Array.isArray(data.workouts)) fail();
+
+  const types = new Map();
+  for (const e of data.exercises) {
+    if (!isText(e?.id) || !isText(e.name) || !Object.hasOwn(TYPES, e.type) || types.has(e.id)) fail();
+    types.set(e.id, e.type);
+  }
+  const ids = new Set();
+  for (const w of data.workouts) {
+    if (!isText(w?.id) || ids.has(w.id) || !isText(w.createdAt) || !isText(w.note)) fail();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(w.date) || Number.isNaN(Date.parse(w.date)) || !Array.isArray(w.entries)) fail();
+    ids.add(w.id);
+    for (const entry of w.entries) {
+      const type = types.get(entry?.exerciseId);
+      if (!type || !Array.isArray(entry.sets)) fail();
+      for (const set of entry.sets) {
+        for (const field of TYPES[type].fields) {
+          if (typeof set?.[field] !== 'number') fail();
+        }
+      }
+    }
+  }
+  return data;
 }
