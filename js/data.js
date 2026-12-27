@@ -1,0 +1,96 @@
+// Data aplikace: jaký mají tvar, jak se čtou a ukládají.
+// Tady není nic o vzhledu, ten řeší app.js.
+
+const KEY = 'treninkovy-denik';
+
+// Co se u série zapisuje podle druhu cviku.
+export const TYPES = {
+  weight: { label: 'Váha a opakování', fields: ['weight', 'reps'] },
+  body: { label: 'Vlastní váha', fields: ['reps'] },
+  time: { label: 'Na čas', fields: ['seconds'] },
+};
+
+export const FIELDS = {
+  weight: { label: 'Váha (kg)', step: 2.5, start: 20, min: 0, max: 500 },
+  reps: { label: 'Opakování', step: 1, start: 8, min: 1, max: 100, whole: true },
+  seconds: { label: 'Čas (s)', step: 5, start: 30, min: 1, max: 3600, whole: true },
+};
+
+const STARTING_EXERCISES = [
+  ['drep', 'Dřep', 'weight'],
+  ['mrtvy-tah', 'Mrtvý tah', 'weight'],
+  ['rumunsky-tah', 'Rumunský mrtvý tah', 'weight'],
+  ['bench', 'Bench press', 'weight'],
+  ['sikmy-bench', 'Bench press na šikmé lavici', 'weight'],
+  ['tlaky-ramena', 'Tlaky nad hlavu', 'weight'],
+  ['upazovani', 'Upažování', 'weight'],
+  ['pritahy', 'Přítahy v předklonu', 'weight'],
+  ['kladka', 'Stahování horní kladky', 'weight'],
+  ['leg-press', 'Leg press', 'weight'],
+  ['biceps', 'Bicepsový zdvih', 'weight'],
+  ['triceps', 'Tricepsové stahování kladky', 'weight'],
+  ['shyby', 'Shyby', 'body'],
+  ['kliky', 'Kliky', 'body'],
+  ['plank', 'Plank', 'time'],
+];
+
+export function emptyData() {
+  return {
+    // Číslo verze pomůže, až se tvar dat někdy změní.
+    version: 1,
+    exercises: STARTING_EXERCISES.map(([id, name, type]) => ({ id, name, type })),
+    workouts: [],
+  };
+}
+
+export function load() {
+  const text = localStorage.getItem(KEY);
+  if (!text) return { data: emptyData(), damaged: false };
+  try {
+    const data = JSON.parse(text);
+    if (!Array.isArray(data.workouts)) throw new Error('Data nemají očekávaný tvar.');
+    return { data, damaged: false };
+  } catch {
+    // Nečitelná data nepřepisujeme, odložíme je stranou pro případnou záchranu.
+    localStorage.setItem(KEY + '-poskozeno', text);
+    return { data: emptyData(), damaged: true };
+  }
+}
+
+// Vrátí false, když telefon uložení odmítne, například kvůli plné paměti.
+export function save(data) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(data));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+// Dnešní datum podle hodin telefonu ve tvaru 2026-12-31.
+export function today() {
+  const d = new Date();
+  const two = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
+// Lidé píšou desetinnou čárku, počítač chce tečku.
+export function toNumber(text) {
+  const clean = String(text).trim().replace(',', '.');
+  return clean === '' ? NaN : Number(clean);
+}
+
+export function formatSet(set, type) {
+  const n = (value) => value.toLocaleString('cs-CZ');
+  if (type === 'time') return `${n(set.seconds)} s`;
+  if (type === 'body') return `${n(set.reps)}×`;
+  return `${n(set.weight)} kg × ${n(set.reps)}`;
+}
+
+// Nejnovější trénink první. Při stejném datu rozhoduje čas založení.
+export function newestFirst(workouts) {
+  const key = (w) => w.date + ' ' + w.createdAt;
+  return [...workouts].sort((a, b) => (key(a) < key(b) ? 1 : -1));
+}

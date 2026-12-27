@@ -13,12 +13,10 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="top">
-    <h1>Tréninkový deník</h1>
-  </header>
-  <main>
-    <p class="empty">Aplikace je na webu. Zápis tréninku přibude v další změně.</p>
-    <p class="hint">Na iPhonu otevři tuto stránku v Safari, klepni na Sdílet a vyber <strong>Přidat na plochu</strong>.</p>
-  </main>
+  <!-- Obsah obrazovek sem vkládá js/app.js. -->
+  <div id="app"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <noscript><p class="hint">Aplikace potřebuje zapnutý JavaScript.</p></noscript>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>
