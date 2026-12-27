@@ -106,3 +106,11 @@ label > input, label > select { margin-top: 4px; font-weight: 400; }
   color: #fff;
   box-shadow: 0 4px 20px rgb(0 0 0 / .35);
 }
+
+/* Chyby a úpravy */
+.error { margin: 6px 0 0; color: var(--bad); font-weight: 600; }
+[aria-invalid="true"] { border: 2px solid var(--bad); }
+.set-form.editing { box-shadow: inset 0 0 0 2px var(--link); }
+.actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 20px; margin-top: 8px; }
+button.danger { background: none; color: var(--bad); padding-inline: 0; }
+#toast button { background: none; color: var(--yellow); padding-inline: 8px; }

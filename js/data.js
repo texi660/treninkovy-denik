@@ -94,3 +94,21 @@ export function newestFirst(workouts) {
   const key = (w) => w.date + ' ' + w.createdAt;
   return [...workouts].sort((a, b) => (key(a) < key(b) ? 1 : -1));
 }
+
+// Zkontroluje jedno políčko. Vrátí text chyby, nebo prázdný text.
+export function checkField(field, value) {
+  const { min, max, whole } = FIELDS[field];
+  if (Number.isNaN(value)) return 'Zadej číslo.';
+  if (value < min) return min === 0 ? 'Číslo nesmí být záporné.' : `Zadej aspoň ${min}.`;
+  if (value > max) return `Nejvyšší povolená hodnota je ${max}.`;
+  if (whole && !Number.isInteger(value)) return 'Zadej celé číslo.';
+  return '';
+}
+
+export function checkExerciseName(name, exercises) {
+  if (!name) return 'Napiš název cviku.';
+  if (name.length > 60) return 'Název může mít nejvýš 60 znaků.';
+  const same = (a, b) => a.toLocaleLowerCase('cs') === b.toLocaleLowerCase('cs');
+  if (exercises.some((e) => same(e.name, name))) return 'Tento cvik už v seznamu je.';
+  return '';
+}

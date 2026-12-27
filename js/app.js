@@ -3,6 +3,7 @@
 
 import {
   TYPES, FIELDS, load, save, newId, today, toNumber, formatSet, newestFirst,
+  checkField, checkExerciseName,
 } from './data.js';
 
 const app = document.getElementById('app');
@@ -15,6 +16,7 @@ let data = loaded.data;
 let screen = 'home'; // 'home', 'workout' nebo 'picker'
 let workoutId = null;
 let openExercise = null; // cvik, u kterého je vidět formulář
+let editedSet = null; // pořadí upravované série, null = zapisuje se nová
 
 // ---------- Pomocné funkce ----------
 
@@ -29,20 +31,31 @@ const showDate = (date) => new Date(date + 'T00:00').toLocaleDateString('cs-CZ',
 });
 
 let toastTimer;
-function showToast(text) {
+let undo = null; // data před posledním smazáním
+function showToast(text, before = null) {
   clearTimeout(toastTimer);
-  toast.textContent = text;
-  toastTimer = setTimeout(() => { toast.textContent = ''; }, 6000);
+  undo = before;
+  toast.innerHTML = `<span>${esc(text)}</span>${before ? '<button data-action="undo">Vrátit</button>' : ''}`;
+  toastTimer = setTimeout(() => { toast.textContent = ''; undo = null; }, 8000);
+}
+const copyOfData = () => structuredClone(data);
+
+// Po další změně už vracet nejde, jinak by se s ní ztratil i nový zápis.
+function forgetUndo() {
+  if (undo) toast.textContent = '';
+  undo = null;
 }
 
 function saveAndRender() {
   const ok = save(data);
+  forgetUndo();
   render();
   if (!ok) showToast('Uložení se nepovedlo. Telefon má možná plnou paměť.');
 }
 
 function go(nextScreen) {
   screen = nextScreen;
+  editedSet = null;
   render();
   window.scrollTo(0, 0);
   app.querySelector('h1').focus();
@@ -86,6 +99,7 @@ function workoutView() {
       </div>
       ${w.entries.map(entryView).join('')}
       <button id="add-exercise" class="${w.entries.length ? '' : 'primary'}" data-action="pick">Přidat cvik</button>
+      <div class="actions"><button class="danger" data-action="delete-workout">Smazat trénink</button></div>
     </main>`;
 }
 
@@ -93,7 +107,7 @@ function entryView(entry) {
   const ex = exercise(entry.exerciseId);
   const isOpen = openExercise === ex.id;
   const sets = entry.sets.map((set, i) => `<li><span class="no">${i + 1}.</span>
-    <strong>${formatSet(set, ex.type)}</strong></li>`).join('');
+    <button data-action="edit-set" data-id="${esc(ex.id)}" data-index="${i}" aria-label="Upravit sérii ${i + 1}: ${formatSet(set, ex.type)}">${formatSet(set, ex.type)}</button></li>`).join('');
   return `<section class="entry">
     <h2><button data-action="toggle" data-id="${esc(ex.id)}" aria-expanded="${isOpen}">${esc(ex.name)}</button></h2>
     <ol class="sets">${sets}</ol>
@@ -103,6 +117,7 @@ function entryView(entry) {
 
 // Hodnoty, které se ve formuláři nabídnou předem.
 function suggestedSet(entry) {
+  if (editedSet !== null) return entry.sets[editedSet];
   const previous = entry.sets.at(-1);
   return previous ?? {};
 }
@@ -118,10 +133,17 @@ function setForm(entry, ex) {
         <input id="${field}" name="${field}" inputmode="${field === 'weight' ? 'decimal' : 'numeric'}" autocomplete="off" value="${showNumber(values[field] ?? start)}">
         <button type="button" data-action="step" data-field="${field}" data-by="1" aria-label="${label}: přidat">+</button>
       </div>
+      <p class="error" id="${field}-error" role="alert"></p>
     </div>`;
   }).join('');
-  return `<form class="set-form" id="set-form" novalidate>${fields}
-    <button id="save-set" class="primary">Uložit sérii</button></form>`;
+  const editing = editedSet !== null;
+  return `<form class="set-form ${editing ? 'editing' : ''}" id="set-form" novalidate>${fields}
+    <button id="save-set" class="primary">${editing ? `Uložit změnu ${editedSet + 1}. série` : 'Uložit sérii'}</button>
+    <div class="actions">${editing
+      ? `<button type="button" class="danger" data-action="delete-set">Smazat sérii</button>
+         <button type="button" class="plain" data-action="cancel-edit">Zrušit úpravu</button>`
+      : '<button type="button" class="danger" data-action="delete-entry">Odebrat cvik z tréninku</button>'}
+    </div></form>`;
 }
 
 function pickerView() {
@@ -137,6 +159,7 @@ function pickerView() {
       <form class="set-form" id="exercise-form" novalidate>
         <h2>Vlastní cvik</h2>
         <div class="field"><label for="name">Název</label><input id="name" maxlength="60" autocomplete="off">
+          <p class="error" id="name-error" role="alert"></p>
         </div>
         <div class="field"><label for="type">Co se zapisuje</label>
           <select id="type">${Object.entries(TYPES).map(([id, t]) => `<option value="${id}">${t.label}</option>`).join('')}</select></div>
@@ -178,6 +201,7 @@ const actions = {
 
   'toggle'(button) {
     openExercise = openExercise === button.dataset.id ? null : button.dataset.id;
+    editedSet = null;
     render();
   },
 
@@ -189,12 +213,58 @@ const actions = {
     const next = Number.isNaN(now) ? start : now + step * Number(by);
     input.value = showNumber(Math.min(max, Math.max(min, next)));
   },
+
+  'edit-set'(button) {
+    openExercise = button.dataset.id;
+    editedSet = Number(button.dataset.index);
+    render();
+    document.getElementById('set-form').scrollIntoView({ block: 'nearest' });
+  },
+
+  'cancel-edit'() {
+    editedSet = null;
+    render();
+  },
+
+  'delete-set'() {
+    const before = copyOfData();
+    entryOf(openExercise).sets.splice(editedSet, 1);
+    editedSet = null;
+    saveAndRender();
+    showToast('Série je smazaná.', before);
+  },
+
+  'delete-entry'() {
+    const before = copyOfData();
+    const w = workout();
+    w.entries = w.entries.filter((e) => e.exerciseId !== openExercise);
+    openExercise = null;
+    saveAndRender();
+    showToast('Cvik je odebraný z tréninku.', before);
+  },
+
+  'delete-workout'() {
+    const before = copyOfData();
+    data.workouts = data.workouts.filter((w) => w.id !== workoutId);
+    screen = 'home';
+    saveAndRender();
+    window.scrollTo(0, 0);
+    showToast('Trénink je smazaný.', before);
+  },
+
+  'undo'() {
+    data = undo;
+    editedSet = null;
+    saveAndRender();
+    showToast('Vráceno zpět.');
+  },
 };
 
 function addToWorkout(exerciseId) {
   if (!entryOf(exerciseId)) workout().entries.push({ exerciseId, sets: [] });
   openExercise = exerciseId;
   screen = 'workout';
+  editedSet = null;
   saveAndRender();
   document.getElementById('set-form').scrollIntoView({ block: 'center' });
 }
@@ -212,20 +282,38 @@ app.addEventListener('submit', (event) => {
   else submitExercise();
 });
 
+function showError(inputId, message) {
+  const input = document.getElementById(inputId);
+  document.getElementById(inputId + '-error').textContent = message;
+  input.setAttribute('aria-invalid', String(Boolean(message)));
+  input.setAttribute('aria-describedby', inputId + '-error');
+  return Boolean(message);
+}
+
 function submitSet() {
   const entry = entryOf(openExercise);
   const set = {};
+  let hasError = false;
   for (const field of TYPES[exercise(openExercise).type].fields) {
     set[field] = toNumber(document.getElementById(field).value);
-    if (Number.isNaN(set[field])) return; // vysvětlení chyby přibude v další změně
+    if (showError(field, checkField(field, set[field]))) hasError = true;
   }
-  entry.sets.push(set);
+  if (hasError) {
+    app.querySelector('[aria-invalid="true"]').focus();
+    return;
+  }
+  if (editedSet === null) entry.sets.push(set);
+  else entry.sets[editedSet] = set;
+  editedSet = null;
   saveAndRender();
 }
 
 function submitExercise() {
   const name = document.getElementById('name').value.trim();
-  if (!name) return;
+  if (showError('name', checkExerciseName(name, data.exercises))) {
+    document.getElementById('name').focus();
+    return;
+  }
   const ex = { id: newId(), name, type: document.getElementById('type').value };
   data.exercises.push(ex);
   addToWorkout(ex.id);
@@ -235,10 +323,12 @@ app.addEventListener('change', async (event) => {
   const input = event.target;
   if (input.id === 'note') {
     workout().note = input.value.trim();
+    forgetUndo();
     if (!save(data)) showToast('Poznámku se nepovedlo uložit.');
   }
   if (input.id === 'date') {
-    if (input.value) workout().date = input.value;
+    if (input.value && input.value <= today()) workout().date = input.value;
+    else showToast('Datum musí být vyplněné a nesmí být v budoucnosti.');
     saveAndRender();
   }
 });
