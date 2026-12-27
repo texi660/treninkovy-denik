@@ -1,0 +1,43 @@
+/* Barvy vycházejí z kotoučů na činku: modrá 20 kg a žlutá 15 kg. */
+:root {
+  color-scheme: light dark;
+  --blue: #1746a2;
+  --yellow: #ffc800;
+  --bg: light-dark(#ffffff, #10141d);
+  --panel: light-dark(#eef2fa, #1b2231);
+  --ink: light-dark(#141821, #f1f4fa);
+  --muted: light-dark(#525b6e, #a9b3c7);
+  --line: light-dark(#c9d2e4, #36415a);
+  --link: light-dark(#1746a2, #9dbcff);
+  --bad: light-dark(#b3141f, #ff9a9a);
+}
+
+* { box-sizing: border-box; min-width: 0; }
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  font: 17px/1.45 system-ui, -apple-system, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.top {
+  background: var(--blue);
+  color: #fff;
+  /* safe-area: aby text nezakryl výřez displeje */
+  padding: calc(env(safe-area-inset-top, 0px) + 20px) 20px 20px;
+}
+
+h1 { margin: 0; font-size: 32px; line-height: 1.1; letter-spacing: -0.02em; }
+h1:focus { outline: none; }
+
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 20px 20px calc(env(safe-area-inset-bottom, 0px) + 96px);
+}
+
+.empty { margin: 24px 0; font-size: 20px; }
+.hint { padding: 14px 16px; border-radius: 12px; background: var(--panel); }
