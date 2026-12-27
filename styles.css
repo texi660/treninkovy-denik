@@ -114,3 +114,5 @@ label > input, label > select { margin-top: 4px; font-weight: 400; }
 .actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 20px; margin-top: 8px; }
 button.danger { background: none; color: var(--bad); padding-inline: 0; }
 #toast button { background: none; color: var(--yellow); padding-inline: 8px; }
+
+.last { color: var(--muted); font-variant-numeric: tabular-nums; }
