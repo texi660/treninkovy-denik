@@ -4,6 +4,7 @@
 import {
   TYPES, FIELDS, load, save, newId, today, toNumber, formatSet, newestFirst,
   checkField, checkExerciseName,
+  lastSets,
 } from './data.js';
 
 const app = document.getElementById('app');
@@ -65,7 +66,10 @@ function go(nextScreen) {
 
 function homeView() {
   const items = newestFirst(data.workouts).map((w) => {
+    const names = w.entries.map((e) => exercise(e.exerciseId).name).join(', ');
+    const sets = w.entries.reduce((sum, e) => sum + e.sets.length, 0);
     return `<li><button data-action="open-workout" data-id="${esc(w.id)}">${esc(showDate(w.date))}
+      <small>${esc(names || 'Bez cviků')}${sets ? ` · sérií: ${sets}` : ''}</small>
     </button></li>`;
   }).join('');
 
@@ -106,10 +110,12 @@ function workoutView() {
 function entryView(entry) {
   const ex = exercise(entry.exerciseId);
   const isOpen = openExercise === ex.id;
+  const last = lastSets(data, ex.id, workout());
   const sets = entry.sets.map((set, i) => `<li><span class="no">${i + 1}.</span>
     <button data-action="edit-set" data-id="${esc(ex.id)}" data-index="${i}" aria-label="Upravit sérii ${i + 1}: ${formatSet(set, ex.type)}">${formatSet(set, ex.type)}</button></li>`).join('');
   return `<section class="entry">
     <h2><button data-action="toggle" data-id="${esc(ex.id)}" aria-expanded="${isOpen}">${esc(ex.name)}</button></h2>
+    ${last ? `<p class="last">Minule: ${last.sets.map((s) => formatSet(s, ex.type)).join(', ')}</p>` : ''}
     <ol class="sets">${sets}</ol>
     ${isOpen ? setForm(entry, ex) : ''}
   </section>`;
@@ -119,7 +125,7 @@ function entryView(entry) {
 function suggestedSet(entry) {
   if (editedSet !== null) return entry.sets[editedSet];
   const previous = entry.sets.at(-1);
-  return previous ?? {};
+  return previous ?? lastSets(data, entry.exerciseId, workout())?.sets[0] ?? {};
 }
 
 function setForm(entry, ex) {

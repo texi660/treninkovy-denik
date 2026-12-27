@@ -112,3 +112,14 @@ export function checkExerciseName(name, exercises) {
   if (exercises.some((e) => same(e.name, name))) return 'Tento cvik už v seznamu je.';
   return '';
 }
+
+// Série stejného cviku z posledního dřívějšího tréninku.
+export function lastSets(data, exerciseId, workout) {
+  const ordered = newestFirst(data.workouts);
+  const older = ordered.slice(ordered.findIndex((w) => w.id === workout.id) + 1);
+  for (const w of older) {
+    const entry = w.entries.find((e) => e.exerciseId === exerciseId);
+    if (entry && entry.sets.length) return { date: w.date, sets: entry.sets };
+  }
+  return null;
+}
