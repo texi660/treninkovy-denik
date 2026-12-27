@@ -6,6 +6,7 @@ import {
   checkField, checkExerciseName,
   lastSets,
 } from './data.js';
+import { exportBackup, readBackup, needsBackup } from './backup.js';
 
 const app = document.getElementById('app');
 const toast = document.getElementById('toast');
@@ -18,6 +19,7 @@ let screen = 'home'; // 'home', 'workout' nebo 'picker'
 let workoutId = null;
 let openExercise = null; // cvik, u kterého je vidět formulář
 let editedSet = null; // pořadí upravované série, null = zapisuje se nová
+let pendingBackup = null; // načtená záloha, která čeká na potvrzení
 
 // ---------- Pomocné funkce ----------
 
@@ -77,8 +79,18 @@ function homeView() {
     <header class="top"><h1 tabindex="-1">Tréninkový deník</h1></header>
     <main>
       ${installHint()}
+      ${restoreQuestion()}
+      ${needsBackup(data) ? '<p class="hint">Od poslední zálohy přibyly aspoň tři tréninky. Ulož si novou, najdeš ji dole.</p>' : ''}
       <button id="start" class="primary" data-action="start-workout">Začít trénink</button>
       ${items ? `<ul class="list">${items}</ul>` : '<p class="empty">Zatím tu není žádný trénink. Začni první.</p>'}
+      <section class="backup">
+        <h2>Záloha</h2>
+        <p>Tréninky jsou uložené jen v tomto telefonu. Soubor se zálohou si ulož třeba do iCloudu.</p>
+        <div class="row">
+          <button id="export" data-action="export">Uložit zálohu</button>
+          <label class="file">Obnovit ze zálohy<input id="import" type="file" accept=".json,application/json"></label>
+        </div>
+      </section>
     </main>`;
 }
 
@@ -87,6 +99,17 @@ function installHint() {
   if (navigator.standalone !== false) return '';
   return `<p class="hint">Než začneš zapisovat, klepni na Sdílet a vyber <strong>Přidat na plochu</strong>.
     Data zapsaná tady v Safari se do ikony na ploše nepřenesou.</p>`;
+}
+
+function restoreQuestion() {
+  if (!pendingBackup) return '';
+  return `<div class="hint" role="alert">
+    <p>Záloha obsahuje tréninků: <strong>${pendingBackup.workouts.length}</strong>.
+      Nahradí všechno, co je teď v aplikaci (tréninků: ${data.workouts.length}).</p>
+    <div class="actions">
+      <button class="danger" data-action="restore">Nahradit data</button>
+      <button class="plain" data-action="cancel-restore">Zrušit</button>
+    </div></div>`;
 }
 
 function workoutView() {
@@ -195,6 +218,8 @@ const actions = {
     screen = 'workout';
     saveAndRender();
     window.scrollTo(0, 0);
+    // Požádá telefon, aby data nemazal při nedostatku místa. Zálohu to nenahrazuje.
+    navigator.storage?.persist?.();
   },
 
   'open-workout'(button) {
@@ -263,6 +288,25 @@ const actions = {
     editedSet = null;
     saveAndRender();
     showToast('Vráceno zpět.');
+  },
+
+  async 'export'() {
+    const result = await exportBackup(data);
+    render();
+    if (result) showToast(result);
+  },
+
+  'restore'() {
+    const before = copyOfData();
+    data = pendingBackup;
+    pendingBackup = null;
+    saveAndRender();
+    showToast('Data jsou obnovená ze zálohy.', before);
+  },
+
+  'cancel-restore'() {
+    pendingBackup = null;
+    render();
   },
 };
 
@@ -337,9 +381,22 @@ app.addEventListener('change', async (event) => {
     else showToast('Datum musí být vyplněné a nesmí být v budoucnosti.');
     saveAndRender();
   }
+  if (input.id === 'import' && input.files[0]) {
+    try {
+      pendingBackup = await readBackup(input.files[0]);
+      render();
+      window.scrollTo(0, 0);
+    } catch {
+      render();
+      showToast('Tento soubor není platná záloha. Data zůstala beze změny.');
+    }
+  }
 });
 
 // ---------- Start ----------
 
 render();
 if (loaded.damaged) showToast('Uložená data nešla přečíst. Odložili jsme je stranou a začínáš s prázdným deníkem.');
+
+// Díky service workeru se aplikace otevře i bez signálu.
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
