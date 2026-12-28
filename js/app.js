@@ -2,14 +2,14 @@
 // Postup je vždy stejný: změň data → ulož → překresli obrazovku.
 
 import {
-  TYPES, FIELDS, load, save, newId, today, toNumber, formatSet, newestFirst,
+  TYPES, FIELDS, load, save, newId, today, toNumber, formatSet, describeSet, rirText, RIR, newestFirst,
   checkField, checkExerciseName, checkData, upgrade,
 } from './data.js';
 import {
   METRICS, addDays, exerciseHistory, lastSets, records, recordSets, totals, weekDays, weeklyTotals,
 } from './stats.js';
 import { barChart, lineChart } from './charts.js';
-import { addRest, beep, clock, prepareSound, restEnd, restLeft, SHORTCUT, startPhoneTimer, startRest, stopRest } from './timer.js';
+import { addRest, beep, clock, prepareSound, restEnd, restLeft, startRest, stopRest } from './timer.js';
 import { exportBackup, exportCsv, needsBackup, readBackup } from './backup.js';
 
 const app = document.getElementById('app');
@@ -306,7 +306,7 @@ function exerciseItems() {
   const group = (items) => `<ul class="rows">${items.map((e) => {
     const last = exerciseHistory(data, e.id)[0];
     return `<li><button data-action="open-exercise" data-id="${esc(e.id)}"><span><b>${esc(e.name)}</b>
-      <span class="muted small">${last ? `${shortDate(last.date)} · ${last.sets.map((s) => formatSet(s, e.type)).join(', ')}` : 'Zatím necvičeno'}</span></span>
+      <span class="muted small">${last ? `${shortDate(last.date)} · ${last.sets.map((s) => describeSet(s, e.type)).join(', ')}` : 'Zatím necvičeno'}</span></span>
       ${icon('next')}</button></li>`;
   }).join('')}</ul>`;
   const visible = found.filter((e) => !e.hidden);
@@ -345,7 +345,7 @@ function exerciseView() {
           <b>${amount(r.value, r.unit)}</b><span class="muted small">${fullDate(r.date)}</span></div>`).join('')}</div>
         <h2 class="section">Tréninky</h2>
         <ul class="rows">${all.map((h) => `<li><button data-action="open-workout" data-id="${esc(h.workoutId)}">
-          <span><b>${longDate(h.date)}</b><span class="muted small">${h.sets.map((s) => formatSet(s, ex.type)).join(', ')}</span></span>${icon('next')}</button></li>`).join('')}</ul>`
+          <span><b>${longDate(h.date)}</b><span class="muted small">${h.sets.map((s) => describeSet(s, ex.type)).join(', ')}</span></span>${icon('next')}</button></li>`).join('')}</ul>`
         : empty('Zatím bez záznamu', 'Přidej cvik do tréninku a uvidíš tu graf i rekordy.')}
       <div class="stack">
         <button data-action="rename-exercise">Přejmenovat</button>
@@ -398,14 +398,14 @@ function entryView(entry) {
   const heading = `<h2><button data-action="toggle" data-id="${esc(ex.id)}" aria-expanded="${isOpen}">${esc(ex.name)}
     <span class="muted small">${planned ? `${entry.sets.length}${entry.planned ? ` z ${planned}` : ''}` : ''}</span>${icon('down')}</button></h2>`;
   if (!isOpen) {
-    const summary = entry.sets.map((s) => formatSet(s, ex.type)).join(', ') || 'Zatím bez sérií';
+    const summary = entry.sets.map((s) => describeSet(s, ex.type)).join(', ') || 'Zatím bez sérií';
     return `<section class="card entry closed">${heading}<p class="muted summary">${summary}</p></section>`;
   }
   const rows = entry.sets.map((set, i) => {
     const before = last?.sets[i] ? `minule ${formatSet(last.sets[i], ex.type)}` : '';
     const state = editedSet === i ? 'edited' : justSaved && i === entry.sets.length - 1 ? 'new' : '';
-    return `<li class="${state}"><button data-action="edit-set" data-id="${esc(ex.id)}" data-index="${i}" aria-label="Upravit sérii ${i + 1}: ${formatSet(set, ex.type)}${best.has(i) ? ', osobní rekord' : ''}">
-      <span class="no">${i + 1}</span><span class="value">${formatSet(set, ex.type)}</span>
+    return `<li class="${state}"><button data-action="edit-set" data-id="${esc(ex.id)}" data-index="${i}" aria-label="Upravit sérii ${i + 1}: ${describeSet(set, ex.type)}${best.has(i) ? ', osobní rekord' : ''}">
+      <span class="no">${i + 1}</span><span class="value">${formatSet(set, ex.type)}${set.rir === undefined ? '' : `<span class="rir">${rirText(set.rir)}</span>`}</span>
       <span class="before">${best.has(i) ? `<span class="best">${icon('trophy')}Rekord</span>` : before}</span><span class="tick">${icon('check')}</span></button></li>`;
   }).join('');
   return `<section class="card entry">${heading}<ol class="sets">${rows}</ol>${setForm(entry, ex, last)}</section>`;
@@ -435,8 +435,9 @@ function setForm(entry, ex, last) {
     </div>`;
   }).join('');
   return `<form class="set-form" id="set-form" novalidate>
-    <p class="head">${editing ? 'Úprava' : ''} ${index + 1}. série ${before ? `<span class="muted">minule ${formatSet(before, ex.type)}</span>` : ''}</p>
+    <p class="head">${editing ? 'Úprava' : ''} ${index + 1}. série ${before ? `<span class="muted">minule ${describeSet(before, ex.type)}</span>` : ''}</p>
     <div class="fields">${fields}</div>
+    ${ex.type === 'time' ? '' : rirChoice(editing ? values.rir : undefined)}
     <button id="save-set" class="primary wide">${icon('check')} ${editing ? 'Uložit změnu' : 'Zapsat sérii'}</button>
     <div class="actions">${editing
       ? `<button type="button" class="text danger" data-action="delete-set">Smazat sérii</button>
@@ -444,6 +445,14 @@ function setForm(entry, ex, last) {
       : `<button type="button" class="text danger" data-action="delete-entry">Odebrat cvik</button>
          <button type="button" class="text" data-action="open-exercise" data-id="${esc(ex.id)}">Průběh cviku</button>`}
     </div></form>`;
+}
+
+// RIR = kolik opakování by ještě šlo. Nepředvyplňuje se, ať v datech nejsou hodnoty, které nikdo nezadal.
+function rirChoice(current) {
+  return `<div class="effort" role="group" aria-labelledby="rir-label">
+    <p id="rir-label" class="small"><b>RIR</b> <span class="muted">Kolik opakování by ještě šlo?</span></p>
+    <div class="segments">${RIR.map((n) => `<button type="button" data-action="rir" data-value="${n}" aria-pressed="${n === current}">${n === 5 ? '5+' : n}</button>`).join('')}</div>
+  </div>`;
 }
 
 function pickerView() {
@@ -470,7 +479,7 @@ function pickItems() {
 // ---------- Nastavení a záloha ----------
 
 function settingsView() {
-  const { rest, step, phoneTimer } = data.settings;
+  const { rest, step } = data.settings;
   const option = (value, text, current) => `<option value="${value}" ${value === current ? 'selected' : ''}>${text}</option>`;
   return `${header('Nastavení')}
     <main>
@@ -483,17 +492,6 @@ function settingsView() {
       <div class="card body">
         <label>Pauza mezi sériemi<select id="set-rest">${[[0, 'Vypnutá'], [60, '1 minuta'], [90, '1,5 minuty'], [120, '2 minuty'], [180, '3 minuty'], [240, '4 minuty'], [300, '5 minut']].map(([v, t]) => option(v, t, rest)).join('')}</select></label>
         <label>O kolik mění váhu tlačítka plus a minus<select id="set-step">${[0.5, 1, 1.25, 2.5, 5].map((v) => option(v, `${showNumber(v)} kg`, step)).join('')}</select></label>
-      </div>
-      <h2 class="section">Upozornění na konec pauzy</h2>
-      <div class="card body">
-        <label>Čím upozornit<select id="set-phone">${option('', 'Pípnutí v otevřené aplikaci', phoneTimer ? '1' : '')}${option('1', 'Časovač iPhonu', phoneTimer ? '1' : '')}</select></label>
-        ${phoneTimer ? `<p class="muted">Po každé sérii se otevře aplikace Zkratky a spustí časovač. Zpátky se vrátíš šipkou vlevo nahoře. Pauzu pak ukončuješ v časovači iPhonu.</p>
-        <details><summary>Jak připravit zkratku${icon('down')}</summary><ol>
-          <li>V aplikaci Zkratky vytvoř novou zkratku a pojmenuj ji <b>${SHORTCUT}</b>.</li>
-          <li>Přidej akci, která spouští časovač. Najdeš ji pod hodinami.</li>
-          <li>Místo délky vyber <b>Vstup zkratky</b> a jako jednotku sekundy.</li>
-        </ol></details>
-        <button data-action="test-timer">Vyzkoušet na 10 sekund</button>` : '<p class="muted">Pípne jen s aplikací na obrazovce a se zapnutým zvukem.</p>'}
       </div>
       <h2 class="section">Záloha</h2>
       <div class="card">
@@ -577,9 +575,7 @@ function showRest() {
   const time = box.querySelector('.time');
   if (time.textContent !== text) time.textContent = text;
   box.classList.toggle('over', left <= 0);
-  // Časovač iPhonu odsud prodloužit nejde, tlačítka by ukazovala jiný čas než on.
-  for (const button of box.querySelectorAll('[data-action="rest-add"]')) button.hidden = !!data.settings.phoneTimer;
-  if (lastLeft > 0 && left <= 0 && left > -3 && restEnd() && !data.settings.phoneTimer) beep();
+  if (lastLeft > 0 && left <= 0 && left > -3 && restEnd()) beep();
   lastLeft = left;
 }
 setInterval(showRest, 500);
@@ -756,11 +752,17 @@ const actions = {
     showToast('Trénink je smazaný.', before);
   },
 
+  // Druhé klepnutí na stejné číslo volbu zruší.
+  'rir'({ value }) {
+    for (const button of app.querySelectorAll('[data-action="rir"]')) {
+      const chosen = button.dataset.value === value && button.getAttribute('aria-pressed') !== 'true';
+      button.setAttribute('aria-pressed', String(chosen));
+    }
+  },
   'rest-add'({ by }) {
     addRest(Number(by));
     showRest();
   },
-  'test-timer': () => startPhoneTimer(10),
   'rest-stop'() {
     stopRest();
     showRest();
@@ -895,11 +897,12 @@ function submitSet() {
     app.querySelector('[aria-invalid="true"]').focus();
     return;
   }
+  const rir = app.querySelector('[data-action="rir"][aria-pressed="true"]');
+  if (rir) set.rir = Number(rir.dataset.value);
   justSaved = editedSet === null;
-  const resting = justSaved && workout().date === today() && data.settings.rest > 0;
   if (justSaved) {
     entry.sets.push(set);
-    if (resting) {
+    if (workout().date === today() && data.settings.rest) {
       prepareSound();
       startRest(data.settings.rest);
     }
@@ -908,8 +911,6 @@ function submitSet() {
   document.activeElement?.blur(); // schová klávesnici
   saveAndRender();
   document.getElementById('save-set').scrollIntoView({ block: 'nearest' });
-  // Až po uložení, protože tím aplikace zmizí z obrazovky.
-  if (resting && data.settings.phoneTimer) startPhoneTimer(data.settings.rest);
 }
 
 function submitExercise() {
@@ -970,10 +971,6 @@ app.addEventListener('change', async ({ target }) => {
   }
   if (target.id === 'set-rest' || target.id === 'set-step') {
     data.settings[target.id.slice(4)] = Number(target.value);
-    saveAndRender();
-  }
-  if (target.id === 'set-phone') {
-    data.settings.phoneTimer = target.value === '1';
     saveAndRender();
   }
   if (target.id === 'import' && target.files[0]) {

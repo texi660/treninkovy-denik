@@ -101,6 +101,11 @@ export function formatSet(set, type) {
   return `${n(set.weight)}\u00a0kg\u00a0×\u00a0${n(set.reps)}`;
 }
 
+// RIR (reps in reserve): kolik opakování zbývalo do selhání. Je nepovinné, 5 znamená 5 a víc.
+export const RIR = [0, 1, 2, 3, 4, 5];
+export const rirText = (rir) => `RIR\u00a0${rir === 5 ? '5+' : rir}`;
+export const describeSet = (set, type) => formatSet(set, type) + (set.rir === undefined ? '' : ` (${rirText(set.rir)})`);
+
 // Nejnovější trénink první. Při stejném datu rozhoduje čas založení.
 export function newestFirst(workouts) {
   const key = (w) => w.date + ' ' + w.createdAt;
@@ -146,6 +151,7 @@ export function checkData(data) {
       const type = types.get(entry?.exerciseId);
       if (!type || !Array.isArray(entry.sets)) fail();
       for (const set of entry.sets) {
+        if (set.rir !== undefined && !RIR.includes(set.rir)) fail();
         for (const field of TYPES[type].fields) {
           if (typeof set?.[field] !== 'number') fail();
         }

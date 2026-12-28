@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { checkData, checkField, checkExerciseName, emptyData, toNumber, upgrade } from '../js/data.js';
+import { checkData, checkField, checkExerciseName, describeSet, emptyData, toNumber, upgrade } from '../js/data.js';
 import { exerciseHistory, lastSets, mondayOf, oneRepMax, records, recordSets, weekDays, weeklyTotals } from '../js/stats.js';
 import { toCsv } from '../js/backup.js';
 import { niceTicks } from '../js/charts.js';
@@ -29,6 +29,15 @@ test('cizí nebo poškozený soubor kontrolou neprojde', () => {
     dataWith(workout('a', '2026-12-20', [], 'neznamy'))]) {
     assert.throws(() => checkData(upgrade(bad)));
   }
+});
+
+test('RIR je nepovinné, čitelné a z cizího souboru projde jen platné', () => {
+  const withRir = (rir) => dataWith(workout('a', '2026-12-20', [{ ...kg(80, 8), rir }]));
+  assert.ok(checkData(withRir(0)));
+  assert.ok(checkData(dataWith(workout('a', '2026-12-20', [kg(80, 8)]))));
+  for (const bad of ['<b>', 6, -1, null]) assert.throws(() => checkData(withRir(bad)));
+  assert.equal(describeSet({ ...kg(80, 8), rir: 5 }, 'weight'), '80\u00a0kg\u00a0×\u00a08 (RIR\u00a05+)');
+  assert.equal(describeSet(kg(80, 8), 'weight'), '80\u00a0kg\u00a0×\u00a08');
 });
 
 test('políčka hlídají rozsah a celá čísla', () => {
@@ -75,7 +84,7 @@ test('minulý výkon, rekordy a historie', () => {
 test('tabulka pro Excel má české oddělovače a nespustí vzorec', () => {
   const data = dataWith(workout('a', '2026-12-20', [kg(82.5, 8)]));
   data.workouts[0].note = '=1+1 "test"';
-  assert.equal(toCsv(data).split('\r\n')[1], '"2026-12-20";"Bench press";1;82,5;8;"";"\'=1+1 ""test"""');
+  assert.equal(toCsv(data).split('\r\n')[1], '"2026-12-20";"Bench press";1;82,5;8;"";"";"\'=1+1 ""test"""');
 });
 
 test('osa grafu pokryje všechny hodnoty', () => {

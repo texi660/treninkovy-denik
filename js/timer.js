@@ -18,13 +18,6 @@ export function startRest(seconds) {
   }
 }
 
-// Webová aplikace nesmí do Dynamic Islandu ani plánovat upozornění. Umí to ale časovač iPhonu,
-// který jde spustit přes aplikaci Zkratky: uživatel v ní má zkratku s tímto názvem.
-export const SHORTCUT = 'Pauza';
-export function startPhoneTimer(seconds) {
-  if (seconds) location.href = `shortcuts://run-shortcut?name=${SHORTCUT}&input=text&text=${seconds}`;
-}
-
 // Pípnutí na konci pauzy. Hraje, jen když je aplikace otevřená.
 let audio = null;
 export function prepareSound() {

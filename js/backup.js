@@ -50,9 +50,9 @@ export function toCsv(data) {
   };
   const names = new Map(data.exercises.map((e) => [e.id, e.name]));
   const rows = newestFirst(data.workouts).reverse().flatMap((w) => w.entries.flatMap((e) => e.sets.map((s, i) => [
-    w.date, names.get(e.exerciseId), i + 1, s.weight ?? '', s.reps ?? '', s.seconds ?? '', w.note,
+    w.date, names.get(e.exerciseId), i + 1, s.weight ?? '', s.reps ?? '', s.rir ?? '', s.seconds ?? '', w.note,
   ])));
-  const header = ['Datum', 'Cvik', 'Série', 'Váha (kg)', 'Opakování', 'Čas (s)', 'Poznámka'];
+  const header = ['Datum', 'Cvik', 'Série', 'Váha (kg)', 'Opakování', 'RIR', 'Čas (s)', 'Poznámka'];
   return '\uFEFF' + [header, ...rows].map((row) => row.map(cell).join(';')).join('\r\n');
 }
 
