@@ -22,11 +22,20 @@ Kód je veřejný, tréninky ne. Aplikace je ukládá jen v telefonu a nikam je 
 | `styles.css` | vzhled |
 | `js/data.js` | tvar dat, čtení a ukládání |
 | `js/app.js` | obrazovky a reakce na klepnutí |
-| `js/backup.js` | záloha do souboru a obnova |
+| `js/stats.js` | výpočty: týdny, rekordy, odhad maxima |
+| `js/splits.js` | hotové splity a jejich cviky |
+| `js/charts.js` | grafy |
+| `js/timer.js` | odpočet pauzy |
+| `js/backup.js` | záloha, obnova a export do Excelu |
 | `sw.js` | provoz bez signálu |
+| `tests/` | automatické testy, na GitHubu se spouští samy |
 | `manifest.webmanifest` | název a ikona pro plochu telefonu |
 | `icons/` | ikony |
 
 ## Když měníš aplikaci
 
 Při každé změně zvyš číslo verze v souboru `sw.js` (`v1` na `v2` a tak dál). Telefon podle něj pozná, že si má stáhnout nové soubory. Nová verze se ukáže při dalším otevření aplikace.
+
+Když se mění tvar uložených dat, zvyš i `version` v `js/data.js` a doplň převod do funkce `upgrade`. Jinak by aplikace přestala číst starší tréninky.
+
+Testy spustíš příkazem `node --test`.
