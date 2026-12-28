@@ -23,6 +23,7 @@ Kód je veřejný, tréninky ne. Aplikace je ukládá jen v telefonu a nikam je 
 | `js/data.js` | tvar dat, čtení a ukládání |
 | `js/app.js` | obrazovky a reakce na klepnutí |
 | `js/stats.js` | výpočty: týdny, rekordy, odhad maxima |
+| `js/splits.js` | hotové splity a jejich cviky |
 | `js/charts.js` | grafy |
 | `js/timer.js` | odpočet pauzy |
 | `js/backup.js` | záloha, obnova a export do Excelu |

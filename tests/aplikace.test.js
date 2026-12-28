@@ -6,6 +6,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { checkData, checkField, checkExerciseName, describeSet, emptyData, toNumber, upgrade } from '../js/data.js';
 import { exerciseHistory, lastSets, mondayOf, oneRepMax, records, recordSets, weekDays, weeklyTotals } from '../js/stats.js';
 import { toCsv } from '../js/backup.js';
+import { SPLITS, addSplit, currentSplit } from '../js/splits.js';
 import { niceTicks } from '../js/charts.js';
 
 const kg = (weight, reps) => ({ weight, reps });
@@ -85,6 +86,39 @@ test('tabulka pro Excel má české oddělovače a nespustí vzorec', () => {
   const data = dataWith(workout('a', '2026-12-20', [kg(82.5, 8)]));
   data.workouts[0].note = '=1+1 "test"';
   assert.equal(toCsv(data).split('\r\n')[1], '"2026-12-20";"Bench press";1;82,5;8;"";"";"\'=1+1 ""test"""');
+});
+
+test('split přidá šablony i chybějící cviky a vlastní šablony nechá být', () => {
+  const own = { id: 'moje', name: 'Moje', items: [{ exerciseId: 'bench', sets: 3 }] };
+  const data = { ...dataWith(workout('a', '2026-12-20', [kg(80, 8)])), templates: [own] };
+  // Vlastní cvik se stejným názvem se použije a smazaný základní cvik se vrátí.
+  data.exercises = data.exercises.filter((e) => e.id !== 'drep');
+  data.exercises.push({ id: 'vlastni', name: 'hip thrust', type: 'weight' });
+  for (const split of SPLITS) {
+    addSplit(data, split);
+    checkData(data);
+    assert.equal(currentSplit(data), split);
+    assert.equal(data.templates.length, split.days.length + 1);
+    assert.deepEqual(data.templates.at(-1), own);
+  }
+  const names = data.exercises.map((e) => e.name.toLowerCase());
+  assert.equal(new Set(names).size, names.length);
+  assert.ok(data.exercises.some((e) => e.id === 'drep'));
+  assert.equal(data.workouts.length, 1);
+});
+
+test('každý split má dost sérií na velké partie', () => {
+  const groups = {
+    hrudník: ['bench', 'sikmy-bench', 'rozpazovani', 'kliky'],
+    záda: ['pritahy', 'shyby', 'kladka', 'veslovani', 'mrtvy-tah'],
+    stehna: ['drep', 'leg-press', 'predkopavani'],
+  };
+  for (const { name, days } of SPLITS) {
+    for (const [group, ids] of Object.entries(groups)) {
+      const sets = days.reduce((sum, [, day]) => sum + ids.reduce((s, id) => s + (day[id] ?? 0), 0), 0);
+      assert.ok(sets >= 9 && sets <= 20, `${name}, ${group}: ${sets}`);
+    }
+  }
 });
 
 test('osa grafu pokryje všechny hodnoty', () => {

@@ -10,6 +10,7 @@ import {
 } from './stats.js';
 import { barChart, lineChart } from './charts.js';
 import { addRest, beep, clock, prepareSound, restEnd, restLeft, startRest, stopRest } from './timer.js';
+import { SPLITS, addSplit, currentSplit, exerciseName } from './splits.js';
 import { exportBackup, exportCsv, needsBackup, readBackup } from './backup.js';
 
 const app = document.getElementById('app');
@@ -89,7 +90,7 @@ let undo = null; // data před posledním smazáním
 function showToast(text, before = null) {
   clearTimeout(toastTimer);
   undo = before;
-  toast.innerHTML = `<span>${esc(text)}</span>${before ? '<button data-action="undo">Vrátit</button>' : ''}`;
+  toast.innerHTML = `<span>${nice(text)}</span>${before ? '<button data-action="undo">Vrátit</button>' : ''}`;
   toastTimer = setTimeout(() => { toast.textContent = ''; undo = null; }, 8000);
 }
 const copyOfData = () => structuredClone(data);
@@ -188,9 +189,11 @@ function homeView() {
       ${weekCard()}
       ${current ? `<button class="primary wide gap" data-action="open-workout" data-id="${esc(current.id)}">Pokračovat v dnešním tréninku</button>`
         : '<button class="primary wide gap" data-action="start">Začít trénink</button>'}
-      ${data.templates.length ? `<h2 class="section">Šablony</h2><div class="templates">${data.templates.map((t) => `
+      <div class="month"><h2>Šablony</h2><button class="text accent" data-action="splits">Vybrat split</button></div>
+      ${data.templates.length ? `<div class="templates">${data.templates.map((t) => `
         <button data-action="open-template" data-id="${esc(t.id)}"><b>${nice(t.name)}</b>
-          <span class="muted small">${t.items.map((i) => nice(exercise(i.exerciseId).name)).join(', ')}</span></button>`).join('')}</div>` : ''}
+          <span class="muted small">${t.items.map((i) => nice(exercise(i.exerciseId).name)).join(', ')}</span></button>`).join('')}</div>`
+        : '<p class="muted">Split ti připraví tréninky na celý týden. Vlastní šablonu uložíš z kteréhokoli tréninku.</p>'}
       ${recent.length ? `<h2 class="section">Poslední tréninky</h2><ul class="workouts">${recent.slice(0, 3).map(workoutItem).join('')}</ul>`
         : empty('Zatím prázdno', 'Po prvním tréninku tu uvidíš, co a kdy jsi cvičil.')}
     </main>${tabBar()}`;
@@ -528,6 +531,25 @@ function startSheet() {
     ${data.templates.map((t) => option('start-template', t.id, 'list', nice(t.name), names(t.items.map((i) => i.exerciseId)))).join('')}</ul>`);
 }
 
+// Čtyři hotové splity. Druhý panel ukáže přesně, co se do šablon přidá.
+function splitsSheet() {
+  const current = currentSplit(data);
+  openSheet('Vybrat split', `<ul class="rows options">${SPLITS.map((s) => `<li><button data-action="open-split" data-id="${s.id}">
+    <span><b>${s.name}</b><span class="muted small">${workoutsText(s.days.length)} týdně${s === current ? ' · používáš' : ''}</span>
+      <span class="muted small">${s.text}</span></span>${icon('next')}</button></li>`).join('')}</ul>`);
+}
+
+function splitSheet(split) {
+  const current = currentSplit(data);
+  openSheet(split.name, `<p class="muted">${workoutsText(split.days.length)} týdně. ${split.text}
+      ${current && current !== split ? `Nahradí šablony splitu ${current.name}, vlastní šablony zůstanou.` : ''}</p>
+    <div class="stack"><button class="primary" data-action="use-split" data-id="${split.id}">${current === split ? 'Vrátit původní šablony' : 'Použít tenhle split'}</button></div>
+    ${split.days.map(([name, sets]) => `<h3>${name}</h3><ul class="plan">${Object.entries(sets).map(([id, count]) =>
+      `<li><span>${nice(exerciseName(data, id))}</span><span class="muted">${setsText(count)}</span></li>`).join('')}</ul>`).join('')}
+    <div class="stack"><button data-action="splits">Zpět na výběr</button></div>`);
+  sheet.scrollTop = 0;
+}
+
 function finishSheet() {
   const w = workout();
   const { sets, volume } = totals(w);
@@ -629,6 +651,17 @@ const actions = {
     open('workout', id);
   },
   'open-exercise': ({ id }) => open('exercise', id),
+
+  'splits': splitsSheet,
+  'open-split': ({ id }) => splitSheet(SPLITS.find((s) => s.id === id)),
+  'use-split'({ id }) {
+    const before = copyOfData();
+    const split = SPLITS.find((s) => s.id === id);
+    addSplit(data, split);
+    closeSheet();
+    saveAndRender();
+    showToast(`${split.name} je v šablonách.`, before);
+  },
 
   'open-template'({ id }) {
     const t = data.templates.find((x) => x.id === id);
