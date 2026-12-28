@@ -447,10 +447,10 @@ function setForm(entry, ex, last) {
     </div></form>`;
 }
 
-// RIR = kolik opakování by ještě šlo. Nepředvyplňuje se, ať v datech nejsou hodnoty, které nikdo nezadal.
+// RIR = kolik opakování bylo v rezervě. Nepředvyplňuje se, ať v datech nejsou hodnoty, které nikdo nezadal.
 function rirChoice(current) {
   return `<div class="effort" role="group" aria-labelledby="rir-label">
-    <p id="rir-label" class="small"><b>RIR</b> <span class="muted">Kolik opakování by ještě šlo?</span></p>
+    <p id="rir-label" class="small"><b>RIR</b> <span class="muted">Kolik opakování bylo v rezervě?</span></p>
     <div class="segments">${RIR.map((n) => `<button type="button" data-action="rir" data-value="${n}" aria-pressed="${n === current}">${n === 5 ? '5+' : n}</button>`).join('')}</div>
   </div>`;
 }
