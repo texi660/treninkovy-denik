@@ -39,6 +39,8 @@ let picked = null; // vybraný sloupec nebo bod v grafu, null = poslední
 // ---------- Pomocné funkce ----------
 
 // Text od uživatele nesmí být spuštěn jako kód stránky, proto se zneškodní znaky HTML.
+// Jednopísmenná předložka nesmí zůstat na konci řádku: „Přítahy v / předklonu“.
+const nice = (text) => esc(text).replace(/(^|[\s(])([ksvzouai]) /gi, '$1$2\u00a0');
 const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const top = (name) => stack.findLast((s) => s.name === name);
 const workout = () => data.workouts.find((w) => w.id === top('workout')?.id);
@@ -162,7 +164,7 @@ function workoutItem(w) {
   const names = w.entries.map((e) => exercise(e.exerciseId).name).join(', ') || 'Bez cviků';
   return `<li><button data-action="open-workout" data-id="${esc(w.id)}" aria-label="${longDate(w.date)}, ${esc(names)}, ${setsText(sets)}">
     <span class="tile"><b>${Number(w.date.slice(8))}</b><span>${showDate(w.date, { weekday: 'short' })}</span></span>
-    <span><span class="names">${esc(names)}</span>
+    <span><span class="names">${nice(names)}</span>
       <span class="muted small">${setsText(sets)}${volume ? ` · ${amount(volume, 'kg')}` : ''}</span></span>
     ${icon('next')}</button></li>`;
 }
@@ -187,8 +189,8 @@ function homeView() {
       ${current ? `<button class="primary wide gap" data-action="open-workout" data-id="${esc(current.id)}">Pokračovat v dnešním tréninku</button>`
         : '<button class="primary wide gap" data-action="start">Začít trénink</button>'}
       ${data.templates.length ? `<h2 class="section">Šablony</h2><div class="templates">${data.templates.map((t) => `
-        <button data-action="open-template" data-id="${esc(t.id)}"><b>${esc(t.name)}</b>
-          <span class="muted small">${t.items.map((i) => esc(exercise(i.exerciseId).name)).join(', ')}</span></button>`).join('')}</div>` : ''}
+        <button data-action="open-template" data-id="${esc(t.id)}"><b>${nice(t.name)}</b>
+          <span class="muted small">${t.items.map((i) => nice(exercise(i.exerciseId).name)).join(', ')}</span></button>`).join('')}</div>` : ''}
       ${recent.length ? `<h2 class="section">Poslední tréninky</h2><ul class="workouts">${recent.slice(0, 3).map(workoutItem).join('')}</ul>`
         : empty('Zatím prázdno', 'Po prvním tréninku tu uvidíš, co a kdy jsi cvičil.')}
     </main>${tabBar()}`;
@@ -204,7 +206,7 @@ function weekCard() {
     <ul class="days">${days.map((day) => {
       const trained = done.some((w) => w.date === day);
       return `<li class="${trained ? 'done' : ''} ${day === today() ? 'now' : ''}">${showDate(day, { weekday: 'short' })}
-        <i>${trained ? icon('check') : Number(day.slice(8))}</i></li>`;
+        <i>${trained ? icon('check') : `<span class="cap">${Number(day.slice(8))}</span>`}</i></li>`;
     }).join('')}</ul></section>`;
 }
 
@@ -277,7 +279,7 @@ function statsView() {
       </section>
       ${best.length ? `<h2 class="section">Osobní rekordy</h2>
         <ul class="rows">${best.map(({ exercise: e, record }) => `<li><button data-action="open-exercise" data-id="${esc(e.id)}">
-          <span><b>${esc(e.name)}</b><span class="muted small">${record.label} · ${fullDate(record.date)}</span></span>
+          <span><b>${nice(e.name)}</b><span class="muted small">${record.label} · ${fullDate(record.date)}</span></span>
           <strong>${amount(record.value, record.unit)}</strong>${icon('next')}</button></li>`).join('')}</ul>` : ''}
     </main>${tabBar()}`;
 }
@@ -305,7 +307,7 @@ function exerciseItems() {
   if (!found.length) return empty('Takový cvik tu není', 'Můžeš si ho přidat tlačítkem Nový cvik.');
   const group = (items) => `<ul class="rows">${items.map((e) => {
     const last = exerciseHistory(data, e.id)[0];
-    return `<li><button data-action="open-exercise" data-id="${esc(e.id)}"><span><b>${esc(e.name)}</b>
+    return `<li><button data-action="open-exercise" data-id="${esc(e.id)}"><span><b>${nice(e.name)}</b>
       <span class="muted small">${last ? `${shortDate(last.date)} · ${last.sets.map((s) => describeSet(s, e.type)).join(', ')}` : 'Zatím necvičeno'}</span></span>
       ${icon('next')}</button></li>`;
   }).join('')}</ul>`;
@@ -333,7 +335,7 @@ function exerciseView() {
       ${lineChart(items, index, chartWidth(), `${metric.label}, vývoj v čase`)}
       ${table(['Datum', metric.label], items.map((i) => [i.label, amount(i.value, metric.unit)]))}`
     : '<p class="muted">V tomto období není co ukázat.</p>';
-  return `${header(esc(ex.name), `<p class="muted">${TYPES[ex.type].label}${ex.hidden ? ' · skrytý' : ''}</p>`)}
+  return `${header(nice(ex.name), `<p class="muted">${TYPES[ex.type].label}${ex.hidden ? ' · skrytý' : ''}</p>`)}
     <main>
       ${all.length ? `
         ${segments('metric', Object.fromEntries(Object.entries(metrics).map(([k, m]) => [k, m.label])), id, 'Co ukázat v grafu')}
@@ -384,7 +386,7 @@ function workoutView() {
         <button data-action="rest-stop" aria-label="Ukončit pauzu">${icon('close')}</button>
       </div>
       <div class="buttons">
-        <button id="add-exercise" class="${w.entries.length ? '' : 'primary'}" data-action="pick">${icon('plus')} Přidat cvik</button>
+        <button id="add-exercise" class="${w.entries.length ? '' : 'primary'}" data-action="pick">${icon('plus')}<span class="cap">Přidat cvik</span></button>
         ${w.entries.length ? '<button data-action="finish">Hotovo</button>' : ''}
       </div></div>`;
 }
@@ -395,7 +397,7 @@ function entryView(entry) {
   const last = lastSets(data, ex.id, workout());
   const best = recordSets(data, ex, workout());
   const planned = Math.max(entry.planned ?? 0, entry.sets.length);
-  const heading = `<h2><button data-action="toggle" data-id="${esc(ex.id)}" aria-expanded="${isOpen}">${esc(ex.name)}
+  const heading = `<h2><button data-action="toggle" data-id="${esc(ex.id)}" aria-expanded="${isOpen}">${nice(ex.name)}
     <span class="muted small">${planned ? `${entry.sets.length}${entry.planned ? ` z ${planned}` : ''}` : ''}</span>${icon('down')}</button></h2>`;
   if (!isOpen) {
     const summary = entry.sets.map((s) => describeSet(s, ex.type)).join(', ') || 'Zatím bez sérií';
@@ -438,7 +440,7 @@ function setForm(entry, ex, last) {
     <p class="head">${editing ? 'Úprava' : ''} ${index + 1}. série ${before ? `<span class="muted">minule ${describeSet(before, ex.type)}</span>` : ''}</p>
     <div class="fields">${fields}</div>
     ${ex.type === 'time' ? '' : rirChoice(editing ? values.rir : undefined)}
-    <button id="save-set" class="primary wide">${icon('check')} ${editing ? 'Uložit změnu' : 'Zapsat sérii'}</button>
+    <button id="save-set" class="primary wide">${icon('check')}<span class="cap">${editing ? 'Uložit změnu' : 'Zapsat sérii'}</span></button>
     <div class="actions">${editing
       ? `<button type="button" class="text danger" data-action="delete-set">Smazat sérii</button>
          <button type="button" class="text" data-action="cancel-edit">Zrušit úpravu</button>`
@@ -465,9 +467,9 @@ function pickerView() {
 
 function pickItems() {
   const visible = data.exercises.filter((e) => !e.hidden && matches(e.name, search.pick)).sort(byName);
-  const rows = (items) => `<ul class="rows">${items.map((e) => `<li><button data-action="choose" data-id="${esc(e.id)}"><b>${esc(e.name)}</b>
+  const rows = (items) => `<ul class="rows">${items.map((e) => `<li><button data-action="choose" data-id="${esc(e.id)}"><b>${nice(e.name)}</b>
     ${e.type === 'weight' ? '' : `<span class="muted small end">${TYPES[e.type].label}</span>`}</button></li>`).join('')}</ul>`;
-  const create = `<button class="wide gap" data-action="new-exercise">${icon('plus')} ${search.pick.trim() ? `Vytvořit „${esc(search.pick.trim())}“` : 'Vytvořit vlastní cvik'}</button>`;
+  const create = `<button class="wide gap" data-action="new-exercise">${icon('plus')}<span class="cap">${search.pick.trim() ? `Vytvořit „${nice(search.pick.trim())}“` : 'Vytvořit vlastní cvik'}</span></button>`;
   if (search.pick.trim()) return (visible.length ? rows(visible) : '') + create;
 
   // Naposledy cvičené nahoře, ať se nemusí pokaždé hledat.
@@ -498,7 +500,7 @@ function settingsView() {
         <p>Tréninky jsou uložené jen v tomto telefonu. Když o něj přijdeš nebo smažeš ikonu aplikace, vrátí ti je jen záloha.</p>
         <div class="stack">
           <button id="export" class="${pendingBackup ? '' : 'primary'}" data-action="export">Uložit zálohu</button>
-          <label class="button">Obnovit ze zálohy<input id="import" type="file" accept=".json,application/json"></label>
+          <label class="button"><span class="cap">Obnovit ze zálohy</span><input id="import" type="file" accept=".json,application/json"></label>
           <button data-action="export-csv">Export do Excelu (CSV)</button>
         </div>
       </div>
@@ -519,11 +521,11 @@ function startSheet() {
   const last = newestFirst(data.workouts).find((w) => w.entries.length);
   const option = (action, id, iconName, title, text) => `<li><button data-action="${action}" data-id="${esc(id)}">${icon(iconName)}
     <span><b>${title}</b><span class="muted small">${text}</span></span></button></li>`;
-  const names = (ids) => ids.map((id) => esc(exercise(id).name)).join(', ');
+  const names = (ids) => ids.map((id) => nice(exercise(id).name)).join(', ');
   openSheet('Začít trénink', `<ul class="rows options">
     ${option('start-empty', '', 'plus', 'Prázdný trénink', 'Cviky přidáš postupně')}
     ${last ? option('repeat', last.id, 'repeat', 'Zopakovat poslední', names(last.entries.map((e) => e.exerciseId))) : ''}
-    ${data.templates.map((t) => option('start-template', t.id, 'list', esc(t.name), names(t.items.map((i) => i.exerciseId)))).join('')}</ul>`);
+    ${data.templates.map((t) => option('start-template', t.id, 'list', nice(t.name), names(t.items.map((i) => i.exerciseId)))).join('')}</ul>`);
 }
 
 function finishSheet() {
@@ -532,7 +534,7 @@ function finishSheet() {
   const best = w.entries.flatMap((entry) => {
     const ex = exercise(entry.exerciseId);
     const last = [...recordSets(data, ex, w)].at(-1);
-    return last === undefined ? [] : [`<li>${icon('trophy')}<span><b>${esc(ex.name)}</b> ${formatSet(entry.sets[last], ex.type)}</span></li>`];
+    return last === undefined ? [] : [`<li>${icon('trophy')}<span><b>${nice(ex.name)}</b> ${formatSet(entry.sets[last], ex.type)}</span></li>`];
   });
   const done = w.entries.filter((e) => e.sets.length).length;
   openSheet('Trénink hotový', `<div class="stats">
@@ -630,7 +632,7 @@ const actions = {
 
   'open-template'({ id }) {
     const t = data.templates.find((x) => x.id === id);
-    openSheet(esc(t.name), `<ul class="plan">${t.items.map((i) => `<li><span>${esc(exercise(i.exerciseId).name)}</span><span class="muted">${setsText(i.sets)}</span></li>`).join('')}</ul>
+    openSheet(nice(t.name), `<ul class="plan">${t.items.map((i) => `<li><span>${nice(exercise(i.exerciseId).name)}</span><span class="muted">${setsText(i.sets)}</span></li>`).join('')}</ul>
       <div class="stack"><button class="primary" data-action="start-template" data-id="${esc(id)}">Začít podle šablony</button>
         <button data-action="rename-template" data-id="${esc(id)}">Přejmenovat</button>
         <button class="danger" data-action="delete-template" data-id="${esc(id)}">Smazat šablonu</button></div>`);

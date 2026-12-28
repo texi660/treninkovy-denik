@@ -48,7 +48,9 @@ export function barChart(items, selected, width, title) {
   }).join('');
   // Popisek jen u každého třetího sloupce, počítáno od konce, aby se nepřekrývaly.
   const labels = items.map(({ label }, i) => ((items.length - 1 - i) % 3 ? ''
-    : `<text x="${x(i) + bar / 2}" y="${HEIGHT - 6}" text-anchor="middle">${label}</text>`)).join('');
+    // Poslední popisek by uprostřed sloupce přečníval přes okraj grafu.
+    : i === items.length - 1 ? `<text x="${width}" y="${HEIGHT - 6}" text-anchor="end">${label}</text>`
+      : `<text x="${x(i) + bar / 2}" y="${HEIGHT - 6}" text-anchor="middle">${label}</text>`)).join('');
   const hits = items.map(({ text }, i) => hit(LEFT + slot * i, slot, i, text)).join('');
   return frame(width, ticks, y, labels, marks, hits, title);
 }
