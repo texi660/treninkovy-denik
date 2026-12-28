@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Tréninkový deník</title>
   <meta name="description" content="Jednoduchý deník silového tréninku. Data zůstávají jen v telefonu.">
-  <meta name="theme-color" content="#1746a2">
+  <meta name="theme-color" content="#0e0f12">
   <!-- Díky těmto řádkům se aplikace po přidání na plochu iPhonu chová jako samostatná aplikace. -->
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -16,7 +17,7 @@
   <!-- Obsah obrazovek sem vkládá js/app.js. -->
   <div id="app"></div>
   <div id="toast" role="status" aria-live="polite"></div>
-  <noscript><p class="hint">Aplikace potřebuje zapnutý JavaScript.</p></noscript>
+  <noscript><p>Aplikace potřebuje zapnutý JavaScript.</p></noscript>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

@@ -11,9 +11,9 @@ export const TYPES = {
 };
 
 export const FIELDS = {
-  weight: { label: 'Váha (kg)', step: 2.5, start: 20, min: 0, max: 500 },
+  weight: { label: 'Váha', unit: 'kg', step: 2.5, start: 20, min: 0, max: 500 },
   reps: { label: 'Opakování', step: 1, start: 8, min: 1, max: 100, whole: true },
-  seconds: { label: 'Čas (s)', step: 5, start: 30, min: 1, max: 3600, whole: true },
+  seconds: { label: 'Čas', unit: 's', step: 5, start: 30, min: 1, max: 3600, whole: true },
 };
 
 const STARTING_EXERCISES = [
@@ -69,11 +69,24 @@ export function save(data) {
 
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
-// Dnešní datum podle hodin telefonu ve tvaru 2026-12-31.
-export function today() {
-  const d = new Date();
+// Datum podle hodin telefonu ve tvaru 2026-12-31.
+export function dateText(d) {
   const two = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+export const today = () => dateText(new Date());
+
+// Sedm dní tohoto týdne od pondělí do neděle.
+export function thisWeek() {
+  const d = new Date();
+  const monday = d.getDate() - (d.getDay() + 6) % 7;
+  return Array.from({ length: 7 }, (_, i) => dateText(new Date(d.getFullYear(), d.getMonth(), monday + i)));
+}
+
+// Počet sérií a objem (váha krát opakování) za trénink.
+export function totals(workout) {
+  const sets = workout.entries.flatMap((e) => e.sets);
+  return { sets: sets.length, volume: sets.reduce((sum, s) => sum + (s.weight ?? 0) * (s.reps ?? 0), 0) };
 }
 
 // Lidé píšou desetinnou čárku, počítač chce tečku.
