@@ -9,7 +9,7 @@ import {
   METRICS, addDays, exerciseHistory, lastSets, records, recordSets, totals, weekDays, weeklyTotals,
 } from './stats.js';
 import { barChart, lineChart } from './charts.js';
-import { addRest, clock, restEnd, restLeft, startRest, stopRest } from './timer.js';
+import { addRest, beep, clock, prepareSound, restEnd, restLeft, SHORTCUT, startPhoneTimer, startRest, stopRest } from './timer.js';
 import { exportBackup, exportCsv, needsBackup, readBackup } from './backup.js';
 
 const app = document.getElementById('app');
@@ -470,7 +470,7 @@ function pickItems() {
 // ---------- Nastavení a záloha ----------
 
 function settingsView() {
-  const { rest, step } = data.settings;
+  const { rest, step, phoneTimer } = data.settings;
   const option = (value, text, current) => `<option value="${value}" ${value === current ? 'selected' : ''}>${text}</option>`;
   return `${header('Nastavení')}
     <main>
@@ -483,6 +483,17 @@ function settingsView() {
       <div class="card body">
         <label>Pauza mezi sériemi<select id="set-rest">${[[0, 'Vypnutá'], [60, '1 minuta'], [90, '1,5 minuty'], [120, '2 minuty'], [180, '3 minuty'], [240, '4 minuty'], [300, '5 minut']].map(([v, t]) => option(v, t, rest)).join('')}</select></label>
         <label>O kolik mění váhu tlačítka plus a minus<select id="set-step">${[0.5, 1, 1.25, 2.5, 5].map((v) => option(v, `${showNumber(v)} kg`, step)).join('')}</select></label>
+      </div>
+      <h2 class="section">Upozornění na konec pauzy</h2>
+      <div class="card body">
+        <label>Čím upozornit<select id="set-phone">${option('', 'Pípnutí v otevřené aplikaci', phoneTimer ? '1' : '')}${option('1', 'Časovač iPhonu', phoneTimer ? '1' : '')}</select></label>
+        ${phoneTimer ? `<p class="muted">Po každé sérii se otevře aplikace Zkratky a spustí časovač. Zpátky se vrátíš šipkou vlevo nahoře. Pauzu pak ukončuješ v časovači iPhonu.</p>
+        <details><summary>Jak připravit zkratku${icon('down')}</summary><ol>
+          <li>V aplikaci Zkratky vytvoř novou zkratku a pojmenuj ji <b>${SHORTCUT}</b>.</li>
+          <li>Přidej akci, která spouští časovač. Najdeš ji pod hodinami.</li>
+          <li>Místo délky vyber <b>Vstup zkratky</b> a jako jednotku sekundy.</li>
+        </ol></details>
+        <button data-action="test-timer">Vyzkoušet na 10 sekund</button>` : '<p class="muted">Pípne jen s aplikací na obrazovce a se zapnutým zvukem.</p>'}
       </div>
       <h2 class="section">Záloha</h2>
       <div class="card">
@@ -555,6 +566,7 @@ function render() {
 
 // ---------- Pauza ----------
 
+let lastLeft = 0;
 function showRest() {
   const box = document.getElementById('rest');
   if (!box) return;
@@ -565,6 +577,10 @@ function showRest() {
   const time = box.querySelector('.time');
   if (time.textContent !== text) time.textContent = text;
   box.classList.toggle('over', left <= 0);
+  // Časovač iPhonu odsud prodloužit nejde, tlačítka by ukazovala jiný čas než on.
+  for (const button of box.querySelectorAll('[data-action="rest-add"]')) button.hidden = !!data.settings.phoneTimer;
+  if (lastLeft > 0 && left <= 0 && left > -3 && restEnd() && !data.settings.phoneTimer) beep();
+  lastLeft = left;
 }
 setInterval(showRest, 500);
 
@@ -744,6 +760,7 @@ const actions = {
     addRest(Number(by));
     showRest();
   },
+  'test-timer': () => startPhoneTimer(10),
   'rest-stop'() {
     stopRest();
     showRest();
@@ -879,14 +896,20 @@ function submitSet() {
     return;
   }
   justSaved = editedSet === null;
+  const resting = justSaved && workout().date === today() && data.settings.rest > 0;
   if (justSaved) {
     entry.sets.push(set);
-    if (workout().date === today()) startRest(data.settings.rest);
+    if (resting) {
+      prepareSound();
+      startRest(data.settings.rest);
+    }
   } else entry.sets[editedSet] = set;
   editedSet = null;
   document.activeElement?.blur(); // schová klávesnici
   saveAndRender();
   document.getElementById('save-set').scrollIntoView({ block: 'nearest' });
+  // Až po uložení, protože tím aplikace zmizí z obrazovky.
+  if (resting && data.settings.phoneTimer) startPhoneTimer(data.settings.rest);
 }
 
 function submitExercise() {
@@ -947,6 +970,10 @@ app.addEventListener('change', async ({ target }) => {
   }
   if (target.id === 'set-rest' || target.id === 'set-step') {
     data.settings[target.id.slice(4)] = Number(target.value);
+    saveAndRender();
+  }
+  if (target.id === 'set-phone') {
+    data.settings.phoneTimer = target.value === '1';
     saveAndRender();
   }
   if (target.id === 'import' && target.files[0]) {
