@@ -41,9 +41,9 @@ export const SPLITS = [
     ['Ruce', { 'biceps': 4, 'triceps': 4, 'kladiva': 4, 'francouzsky-tlak': 4 }],
   ] },
   { id: 'full-body', name: 'Full body', text: 'Celé tělo v každém tréninku, mezi nimi den volna.', days: [
-    ['Full body A', { 'drep': 3, 'bench': 3, 'pritahy': 3, 'upazovani': 3, 'biceps': 3, 'plank': 3 }],
-    ['Full body B', { 'rumunsky-tah': 3, 'tlaky-ramena': 3, 'kladka': 3, 'predkopavani': 3, 'kliky': 3, 'triceps': 3 }],
-    ['Full body C', { 'leg-press': 3, 'sikmy-bench': 3, 'veslovani': 3, 'zakopavani': 3, 'upazovani': 3, 'lytka': 3 }],
+    ['Full body A', { 'drep': 4, 'bench': 4, 'pritahy': 4, 'upazovani': 3, 'biceps': 3, 'plank': 3 }],
+    ['Full body B', { 'rumunsky-tah': 4, 'tlaky-ramena': 4, 'kladka': 4, 'predkopavani': 3, 'kliky': 3, 'triceps': 3 }],
+    ['Full body C', { 'leg-press': 4, 'sikmy-bench': 4, 'veslovani': 4, 'zakopavani': 3, 'upazovani': 3, 'lytka': 3 }],
   ] },
 ];
 
