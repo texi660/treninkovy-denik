@@ -2,7 +2,7 @@
 // DŮLEŽITÉ: při každé změně aplikace zvyš číslo verze, jinak telefon zůstane u staré.
 
 const PREFIX = 'treninkovy-denik-';
-const CACHE = PREFIX + 'v3';
+const CACHE = PREFIX + 'v4';
 const FILES = [
   './', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/data.js', 'js/stats.js', 'js/splits.js', 'js/charts.js', 'js/timer.js', 'js/backup.js',
